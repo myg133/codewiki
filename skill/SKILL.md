@@ -141,6 +141,7 @@ codewiki outline -root . -out docs
 | `outline` | `-business FILE` | 指定 business-model.json，默认自动找 `.codewiki/business-model.json` |
 | `config` | `-provider P` | 预设：deepseek / openai / zhipu / moonshot / qwen / ollama / lmstudio |
 | `config` | `-set-key K` | 保存密钥到 `~/.codewiki/credentials.json`（0600） |
+| `config` | `-temperature T` | 采样温度，默认 1；越接近 0 越确定 |
 | `config` | `-max-completion-tokens N` 或 `-max-tokens N` | 选择请求使用的响应上限字段，GPT-6 系列使用前者 |
 | `config` | `-test` | 发一次最小请求验证配置可用 |
 
