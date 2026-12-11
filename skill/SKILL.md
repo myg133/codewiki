@@ -141,6 +141,7 @@ codewiki outline -root . -out docs
 | `outline` | `-business FILE` | 指定 business-model.json，默认自动找 `.codewiki/business-model.json` |
 | `config` | `-provider P` | 预设：deepseek / openai / zhipu / moonshot / qwen / ollama / lmstudio |
 | `config` | `-set-key K` | 保存密钥到 `~/.codewiki/credentials.json`（0600） |
+| `config` | `-max-completion-tokens N` 或 `-max-tokens N` | 选择请求使用的响应上限字段，GPT-6 系列使用前者 |
 | `config` | `-test` | 发一次最小请求验证配置可用 |
 
 ## 工作流程
@@ -220,14 +221,14 @@ AI 生成过的段落记在 `.codewiki/enriched.json`（块哈希），不写进
    `.codewiki/enriched.json`，不污染产物。
 
 支持任何 OpenAI 兼容服务（DeepSeek、OpenAI、智谱、Moonshot、通义、Ollama、vLLM、MiniMax、LM Studio）。
-换供应商只改 `base_url` 与 `model`。
+切换供应商时，按模型设置 `base_url`、`model` 和对应的响应上限字段。
 
 ### 推理模型
 
 MiniMax-M2、DeepSeek-R1、QwQ 这类推理模型会先输出一大段思考。codewiki 会：
 
 - 剥离 `<think` / `<thinking` / `<reasoning` 块，**思考过程绝不进入文档**；
-- 处理被 `max_tokens` 截断的未闭合思考块（直接丢弃，不会把半句话写进正文）；
+- 丢弃达到响应上限时被截断的未闭合思考块。
 - 若模型只返回了 `reasoning_content` 而没有正文，报错而不是静默写空。
 
 注意：思考 token 照样计费（实测 47 段消耗输出约 67K token，而真正写入文档的不到一半）。

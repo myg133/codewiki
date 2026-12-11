@@ -76,9 +76,6 @@ func cmdWiki(args []string) int {
 	}
 
 	cfg := loadLLMConfig()
-	if cfg.MaxTokens < 16384 {
-		cfg.MaxTokens = 16384
-	}
 	key := resolveAPIKey(cfg.Provider)
 	if key == "" {
 		fmt.Fprintln(os.Stderr, "未找到 API key，先运行 codewiki config -set-key <key>")

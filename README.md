@@ -226,8 +226,16 @@ Makefile          make build-all / install / fmt / vet
 
 ```bash
 codewiki config                    # 查看当前配置
+codewiki config -temperature 1     # 设置采样温度，默认值为 1
 codewiki config -set-key sk-xxx    # 写 ~/.codewiki/credentials.json
 codewiki config -test              # 连通性测试
 ```
 
-任意 OpenAI 兼容端点均可。
+任意 OpenAI 兼容端点均可。按模型支持的字段选择一条命令设置响应上限。
+
+| 请求字段 | 配置命令 |
+| --- | --- |
+| `max_completion_tokens`（GPT-6 系列） | `codewiki config -max-completion-tokens 8192` |
+| `max_tokens` | `codewiki config -max-tokens 8192` |
+
+也可以直接编辑 `~/.codewiki/config.json`。例如，配置 `"max_completion_tokens": 2048` 后，每次请求都会原样发送这个字段和值。改用 `"max_tokens": 2048` 即可切换到旧参数。两项都省略时使用服务端默认值，同时设置两个正值会提示冲突。运行 `codewiki config -json` 可查看生效配置。

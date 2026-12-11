@@ -13,13 +13,31 @@ import (
 	"time"
 )
 
+type tokenLimit struct {
+	MaxTokens           int `json:"max_tokens,omitempty"`
+	MaxCompletionTokens int `json:"max_completion_tokens,omitempty"`
+}
+
+func (l tokenLimit) parameter() (string, int, error) {
+	switch {
+	case l.MaxTokens > 0 && l.MaxCompletionTokens > 0:
+		return "", 0, errors.New("max_tokens 和 max_completion_tokens 同时配置，请选择其中一个")
+	case l.MaxTokens > 0:
+		return "max_tokens", l.MaxTokens, nil
+	case l.MaxCompletionTokens > 0:
+		return "max_completion_tokens", l.MaxCompletionTokens, nil
+	default:
+		return "", 0, nil
+	}
+}
+
 type LLMConfig struct {
-	Provider    string  `json:"provider,omitempty"`
-	BaseURL     string  `json:"base_url,omitempty"`
-	Model       string  `json:"model,omitempty"`
-	Concurrency int     `json:"concurrency,omitempty"`
-	MaxTokens   int     `json:"max_tokens,omitempty"`
-	Temperature float64 `json:"temperature,omitempty"`
+	Provider    string `json:"provider,omitempty"`
+	BaseURL     string `json:"base_url,omitempty"`
+	Model       string `json:"model,omitempty"`
+	Concurrency int    `json:"concurrency,omitempty"`
+	tokenLimit
+	Temperature float64 `json:"temperature"`
 	Language    string  `json:"language,omitempty"`
 }
 
@@ -39,8 +57,7 @@ func defaultLLMConfig() LLMConfig {
 		BaseURL:     providerPresets["deepseek"].baseURL,
 		Model:       providerPresets["deepseek"].model,
 		Concurrency: 3,
-		MaxTokens:   4096,
-		Temperature: 0.3,
+		Temperature: 1,
 		Language:    "zh",
 	}
 }
@@ -59,7 +76,7 @@ func credsPath() string     { return filepath.Join(userConfigDir(), "credentials
 func loadLLMConfig() LLMConfig {
 	cfg := defaultLLMConfig()
 	if b, err := os.ReadFile(llmConfigPath()); err == nil {
-		var onDisk LLMConfig
+		onDisk := LLMConfig{Temperature: cfg.Temperature}
 		if json.Unmarshal(b, &onDisk) == nil {
 			if onDisk.Provider != "" {
 				cfg.Provider = onDisk.Provider
@@ -73,10 +90,9 @@ func loadLLMConfig() LLMConfig {
 			if onDisk.Concurrency > 0 {
 				cfg.Concurrency = onDisk.Concurrency
 			}
-			if onDisk.MaxTokens > 0 {
-				cfg.MaxTokens = onDisk.MaxTokens
-			}
-			if onDisk.Temperature > 0 {
+			cfg.MaxTokens = maxInt(0, onDisk.MaxTokens)
+			cfg.MaxCompletionTokens = maxInt(0, onDisk.MaxCompletionTokens)
+			if onDisk.Temperature >= 0 {
 				cfg.Temperature = onDisk.Temperature
 			}
 			if onDisk.Language != "" {
@@ -182,10 +198,10 @@ type chatRequest struct {
 	Model       string        `json:"model"`
 	Messages    []chatMessage `json:"messages"`
 	Temperature float64       `json:"temperature"`
-	MaxTokens   int           `json:"max_tokens,omitempty"`
-	Stream      bool          `json:"stream"`
-	Tools       []ToolDef     `json:"tools,omitempty"`
-	ToolChoice  string        `json:"tool_choice,omitempty"`
+	tokenLimit
+	Stream     bool      `json:"stream"`
+	Tools      []ToolDef `json:"tools,omitempty"`
+	ToolChoice string    `json:"tool_choice,omitempty"`
 }
 
 type chatResponse struct {
@@ -241,14 +257,25 @@ func (c *LLMClient) Complete(system, user string) (string, int, error) {
 	return "", 0, fmt.Errorf("重试 3 次仍失败: %w", lastErr)
 }
 
-func (c *LLMClient) completeOnce(system, user string) (string, int, bool, error) {
+func (c *LLMClient) chatPayload(messages []chatMessage, tools []ToolDef) ([]byte, error) {
+	if _, _, err := c.cfg.tokenLimit.parameter(); err != nil {
+		return nil, err
+	}
 	body := chatRequest{
 		Model:       c.cfg.Model,
-		Messages:    []chatMessage{{Role: "system", Content: system}, {Role: "user", Content: user}},
+		Messages:    messages,
 		Temperature: c.cfg.Temperature,
-		MaxTokens:   c.cfg.MaxTokens,
+		tokenLimit:  c.cfg.tokenLimit,
+		Tools:       tools,
 	}
-	buf, err := json.Marshal(body)
+	if len(tools) > 0 {
+		body.ToolChoice = "auto"
+	}
+	return json.Marshal(body)
+}
+
+func (c *LLMClient) completeOnce(system, user string) (string, int, bool, error) {
+	buf, err := c.chatPayload([]chatMessage{{Role: "system", Content: system}, {Role: "user", Content: user}}, nil)
 	if err != nil {
 		return "", 0, false, err
 	}
@@ -295,7 +322,7 @@ func (c *LLMClient) completeOnce(system, user string) (string, int, bool, error)
 	if strings.TrimSpace(msg.Content) == "" {
 
 		if strings.TrimSpace(msg.ReasoningContent) != "" {
-			return "", 0, false, errors.New("模型只返回了思考过程（reasoning_content），没有正文；请调大 -max-tokens 或换非推理模型")
+			return "", 0, false, errors.New("模型只返回了思考过程（reasoning_content），没有正文。请检查模型的响应上限")
 		}
 		return "", 0, false, errors.New("模型返回了空内容")
 	}
@@ -327,17 +354,7 @@ func (c *LLMClient) ChatWithTools(msgs []chatMessage, tools []ToolDef) (*ChatRes
 }
 
 func (c *LLMClient) chatOnce(msgs []chatMessage, tools []ToolDef) (*ChatResult, bool, error) {
-	body := chatRequest{
-		Model:       c.cfg.Model,
-		Messages:    msgs,
-		Temperature: c.cfg.Temperature,
-		MaxTokens:   c.cfg.MaxTokens,
-		Tools:       tools,
-	}
-	if len(tools) > 0 {
-		body.ToolChoice = "auto"
-	}
-	buf, err := json.Marshal(body)
+	buf, err := c.chatPayload(msgs, tools)
 	if err != nil {
 		return nil, false, err
 	}

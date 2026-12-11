@@ -520,9 +520,6 @@ func cmdAnalyze(args []string) int {
 		return 1
 	}
 
-	if cfg.MaxTokens < 16384 {
-		cfg.MaxTokens = 16384
-	}
 	client := newLLMClient(cfg, key)
 	runner := &toolRunner{f: f, budget: 200000}
 	tools := analysisTools()
@@ -606,7 +603,6 @@ func cmdAnalyze(args []string) int {
 
 		fmt.Println("  [归纳] 探索结束，基于观察记录生成业务模型…")
 		summary := flattenMessages(msgs)
-		client.cfg.MaxTokens = 16384
 		out, tokens, cerr := client.Complete(
 			"你是资深系统分析师。基于给定的探索记录，归纳出业务模型。只输出一个 JSON 代码块，不要解释。",
 			summary+`

@@ -341,9 +341,6 @@ func cmdGlossary(f *Facts, docsDir string, out string, useLLM bool) int {
 
 	if useLLM {
 		cfg := loadLLMConfig()
-		if cfg.MaxTokens < 4096 {
-			cfg.MaxTokens = 4096
-		}
 		key := resolveAPIKey(cfg.Provider)
 		if key == "" {
 			fmt.Fprintln(os.Stderr, "未配置 API key，跳过 LLM 精修，只写共现结果")

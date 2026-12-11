@@ -514,7 +514,14 @@ func cmdEnrich(args []string) int {
 			fmt.Printf("  %-24s %d 个章节\n", slug, n)
 		}
 		fmt.Printf("\n预估输入 token：约 %d\n", estPrompt)
-		fmt.Printf("预估输出 token：约 %d\n", len(jobs)*cfg.MaxTokens/2)
+		_, limit, err := cfg.tokenLimit.parameter()
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
+		if limit > 0 {
+			fmt.Printf("预估输出 token：约 %d\n", len(jobs)*limit/2)
+		}
 		fmt.Println("\n（dry-run，未调用模型、未修改任何文件）")
 		return 0
 	}
