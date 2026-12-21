@@ -9,7 +9,7 @@
     "mermaid",
     "llm"
   ],
-  "license": "MIT",
+  "license": "LicenseRef-AGPLNC-1.0",
   "bin": {
     "codewiki": "bin/codewiki.js"
   },

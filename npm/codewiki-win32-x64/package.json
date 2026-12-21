@@ -2,7 +2,7 @@
   "name": "@myg133/codewiki-win32-x64",
   "version": "0.1.0",
   "description": "codewiki binary for win32-x64",
-  "license": "MIT",
+  "license": "LicenseRef-AGPLNC-1.0",
   "os": [
     "win32"
   ],

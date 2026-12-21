@@ -2,7 +2,7 @@
   "name": "@myg133/codewiki-darwin-arm64",
   "version": "0.1.0",
   "description": "codewiki binary for darwin-arm64",
-  "license": "MIT",
+  "license": "LicenseRef-AGPLNC-1.0",
   "os": [
     "darwin"
   ],
